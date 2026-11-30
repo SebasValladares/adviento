@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es" data-theme="clasico">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Para Gaby</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/viewer.css">
+</head>
+<body>
+  <main id="app" class="app-root">
+    <noscript>
+      <section class="welcome">
+        <p class="welcome-kicker">Calendario de Adviento</p>
+        <h1 class="welcome-title">Activa JavaScript</h1>
+        <p class="welcome-from">Necesitas JavaScript para abrir tus regalos.</p>
+      </section>
+    </noscript>
+  </main>
+
+  <script id="advent-seed-data" type="application/json">{"id":"gaby-2026","to":"Gaby","from":"Sebas","lang":"es","wrapper":"sobre","theme":"clasico","startDate":"2026-12-01","days":24,"timezone":"Europe/Madrid","doors":{"1":{"text":"Hola mi amorcito, quise hacerte un detalle diferente para empezar diciembre. Vamos a jugar un juego, este es tu calendario de adviento 🫢 Durante 24 días vas a recibir un pequeño regalo, ya sea un mensaje, una foto o un cupón para que lo puedas canjear luego \nSolo quería sacarte una sonrisa cada día este mes\nTe amo muchísimo \nPD. Esta es la primera foto que tenemos juntos \n\nEl versículo del día es Salmos 118:24: «Este es el día que hizo el Señor; nos gozaremos y alegraremos en él».","photos":[{"type":"asset","url":"./assets/media/door-01.png","mime":"image/png","name":"door-01.png","size":2739183}]},"2":{"text":"Mi amor, hoy solo quería dejarte unas palabras para que, en medio de todo el ruido de los exámenes, no te olvides de quién eres.\nA veces el cansancio y la presión de la maestría nos hacen dudar de nuestra propia fuerza, pero yo te veo y encuentro a una mujer increíblemente inteligente, dedicada y capaz. El camino que estás recorriendo exige mucho, sí, pero cada hora de estudio y cada esfuerzo silencioso te están preparando para llegar tan lejos como te lo propongas.\nNo se rinda, amor. Confía en todo lo que ya has construido, respira hondo y sigue brillando a tu manera, exactamente como lo has hecho hasta hoy.\nEl versículo del día es Josué 1:9: «Sé fuerte y valiente. No tengas miedo ni te desanimes, porque Dios te acompañará a dondequiera que vayas»."},"3":{"text":"Boungiorno amorcito un recordatorio de que te amo mucho \nCuéntame te acuerdas te esta foto? \nEl versículo del día es Filipenses 1:3: «Cada vez que pienso en ustedes, le doy gracias a mi Dios».","photos":[{"type":"asset","url":"./assets/media/door-03.jpg","mime":"image/jpeg","name":"door-03.jpg","size":234092}]},"4":{"text":"Mi amorcito, hoy solo quería recordarte algo simple: está bien ir paso a paso.\nA veces nos preocupamos tanto por lo que viene después, que se nos olvida disfrutar lo que ya tenemos enfrente. Deseo que hoy te regales un respiro, que vivas tu día con calma y que te permitas sonreír por las cosas pequeñas que hacen que la vida valga la pena.\nEl versículo del día es Eclesiastés 3:1: «Todo tiene su momento oportuno; hay un tiempo para todo lo que se hace bajo el cielo»."},"5":{"text":"Tiene tu risa una calma bonita,\nde esas que arreglan el día más gris,\ny en tu mirada la paz me visita,\nbasta un segundo para hacerme feliz.\nEl versículo del día es Cantares 4:7: «Toda tú eres hermosa, amada mía, y no hay defecto alguno en ti»."},"6":{"text":"El versículo del día es 1 Juan 4:18: «En el amor no hay temor, sino que el perfecto amor echa fuera el temor».","audio":{"type":"asset","url":"./assets/media/door-06.webm","mime":"audio/webm","name":"door-06.webm","size":203887}},"7":{},"8":{},"9":{},"10":{},"11":{},"12":{},"13":{},"14":{},"15":{},"16":{},"17":{},"18":{},"19":{},"20":{},"21":{},"22":{},"23":{},"24":{}},"exported":true}</script>
+  <script type="module">
+    import { loadCalendarState } from './js/storage.js';
+    import { renderViewer } from './js/viewer.js';
+
+    function parseDoorParam(rawDoor, totalDays) {
+      if (typeof rawDoor !== 'string') return null;
+      const trimmed = rawDoor.trim();
+      if (!/^\d+$/.test(trimmed)) return null;
+      const num = Number.parseInt(trimmed, 10);
+      if (num >= 1 && num <= totalDays) return num;
+      return null;
+    }
+
+    async function bootstrap() {
+      const appRoot = document.getElementById('app');
+      if (!appRoot) return;
+
+      const calendar = await loadCalendarState();
+      const params = new URLSearchParams(location.search);
+      const toName =
+        typeof calendar?.to === 'string' && calendar.to.trim() ? calendar.to.trim() : 'ti';
+      const theme =
+        calendar?.theme === 'clasico' ||
+        calendar?.theme === 'noche' ||
+        calendar?.theme === 'papel'
+          ? calendar.theme
+          : 'clasico';
+
+      document.documentElement.lang =
+        typeof calendar?.lang === 'string' && calendar.lang.trim() ? calendar.lang.trim() : 'es';
+      document.documentElement.dataset.theme = theme;
+      document.title = `Para ${toName}`;
+
+      const totalDays =
+        Number.isInteger(calendar?.days) && calendar.days >= 1 ? calendar.days : 24;
+      const initialDoor = parseDoorParam(params.get('door'), totalDays);
+
+      await renderViewer(appRoot, calendar, {
+        mode: 'recipient',
+        initialDoor,
+      });
+    }
+
+    bootstrap().catch((err) => {
+      console.error(err);
+    });
+
+    // Si la página se queda abierta y cambia el día (hora de Madrid) o se publica algo nuevo,
+    // recargar al volver a la pestaña para mostrar la puerta nueva.
+    const madridDay = () => new Date().toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
+    const loadedDay = madridDay();
+    const loadedAt = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (madridDay() !== loadedDay || Date.now() - loadedAt > 60 * 60 * 1000) {
+        location.reload();
+      }
+    });
+  </script>
+</body>
+</html>
